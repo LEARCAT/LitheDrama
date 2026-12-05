@@ -1,0 +1,51 @@
+#!/bin/sh
+# 轻格短剧 LitheDrama 命令入口：
+#   lithedrama                 → 启动服务 + 系统托盘 + 打开浏览器（日常使用）
+#   lithedrama run|status|stop → 直接转发给上游无头服务本体（高级用法）
+SHARE=/usr/share/lithedrama
+BIN="$SHARE/lithedrama-bin"
+# 数据目录沿用 shortdramacat：上游二进制硬编码读写 ~/.config/.shortDramaBox，
+# 设备身份、魔法值、观看历史都在那儿，换目录会重演"播放通道繁忙"。
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/shortdramacat"
+PIDF="$DATA/cat.pid"
+LOG="$DATA/cat.log"
+TRAY_PID="$DATA/tray.pid"
+
+# 带子命令 → 直接转发给服务本体
+case "$1" in
+    run|status|stop|skin) exec "$BIN" "$@" ;;
+esac
+
+mkdir -p "$DATA"
+
+# 1) 确保服务已运行（默认 0.0.0.0 全内网开放）
+if [ -f "$PIDF" ] && kill -0 "$(head -1 "$PIDF")" 2>/dev/null; then
+    :
+else
+    "$BIN" run --pid-file "$PIDF" --log "$LOG" >/dev/null 2>&1
+fi
+# 轮询等服务就绪（就绪即刻继续，最快 0.1s；最多等 3s 兜底）
+i=0
+while [ "$i" -lt 30 ]; do
+    curl -sf -o /dev/null --max-time 1 http://127.0.0.1:9587/ 2>/dev/null && break
+    i=$((i+1))
+    sleep 0.1
+done
+
+# 2) 系统托盘（先清旧实例，避免重复图标）
+if [ -f "$TRAY_PID" ]; then
+    old_pid="$(cat "$TRAY_PID" 2>/dev/null || true)"
+    case "$old_pid" in
+        ''|*[!0-9]*) ;;
+        *) kill "$old_pid" 2>/dev/null || true ;;
+    esac
+fi
+pkill -f '[l]ithedrama_qt_tray.py' 2>/dev/null || true
+sleep 0.2
+rm -f "$TRAY_PID" 2>/dev/null || true
+: > "$DATA/tray.log"
+setsid /usr/bin/python3 "$SHARE/lithedrama_qt_tray.py" >> "$DATA/tray.log" 2>&1 < /dev/null &
+
+# 3) 打开浏览器看剧
+xdg-open http://127.0.0.1:9587 >/dev/null 2>&1 &
+exit 0

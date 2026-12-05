@@ -1,0 +1,7 @@
+#!/bin/sh
+# 卸载前停掉服务和托盘，避免留下常驻进程
+pkill -f '[l]ithedrama_qt_tray.py' 2>/dev/null || true
+if [ -x /usr/share/lithedrama/lithedrama-bin ]; then
+    /usr/share/lithedrama/lithedrama-bin stop >/dev/null 2>&1 || true
+fi
+exit 0

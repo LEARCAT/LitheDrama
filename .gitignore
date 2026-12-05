@@ -1,0 +1,28 @@
+# 打包产物不入库（deb 统一输出到开发目录 ../lithedrama/）
+*.deb
+*.dsc
+*.changes
+*.buildinfo
+.debbuild-*/
+deb*build*/
+.build-tmp*/
+
+# 打包暂存里由 source/ 同步进来的程序文件（属构建产物）
+deb/usr/bin/lithedrama
+deb/usr/share/lithedrama/lithedrama-bin
+deb/usr/share/lithedrama/*.py
+deb/usr/share/lithedrama/lithedrama-icon.png
+deb/usr/share/lithedrama/VERSION
+deb/usr/share/pixmaps/lithedrama.png
+deb/usr/share/icons/hicolor/*/apps/lithedrama.png
+deb/usr/share/doc/lithedrama/NOTICE.md
+deb/usr/share/doc/lithedrama/red-favicon-skin.zip
+deb/usr/share/doc/lithedrama/SKIN-README.md
+
+# 运行态
+__pycache__/
+*.pyc
+*.pyo
+*.log
+*.swp
+.DS_Store

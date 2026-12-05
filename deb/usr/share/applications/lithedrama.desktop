@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=轻格短剧
+GenericName=短剧客户端
+Comment=轻格短剧 LitheDrama —— 无头服务 + 浏览器界面
+Exec=/usr/bin/lithedrama
+Icon=lithedrama
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=drama;video;player;短剧;lithedrama;
+StartupNotify=true

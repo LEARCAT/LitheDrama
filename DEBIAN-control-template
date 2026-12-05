@@ -1,0 +1,17 @@
+Package: lithedrama
+Version: 0.1.00
+Section: multimedia
+Priority: optional
+Architecture: amd64
+Depends: python3, python3-pyqt6, xdotool, libnotify-bin, xdg-utils, curl, policykit-1
+Recommends: python3-pil, sudo
+Maintainer: LEARCAT
+Description: 轻格短剧 LitheDrama —— 基于上游 ShortDramaCat 的短剧桌面封装
+ 桌面封装版本 0.1.00；核心程序为 kiroswu/hongguo-shortdramabox 上游官方
+ 无头二进制 ShortDramaCat（服务器版本 0.9.8，跟随上游），版权归上游作者所有。
+ 托盘、双通道更新器、deb 打包为本项目自行编写，详见 /usr/share/doc/lithedrama/NOTICE.md。
+ .
+ 无头服务 + 默认浏览器播放短剧，彻底绕开 WebKitGTK 渲染缺陷。PyQt6 原生系统托盘：
+ 开刷短剧 / 重启服务 / 服务状态 / 软件更新 / 退出服务；支持局域网共享与双通道更新
+ （桌面封装跟 learcar/lithedrama 仓库，服务器二进制跟上游）。
+ 仅供学习与个人使用，严禁商业用途；播放内容版权归原平台所有。
