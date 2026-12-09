@@ -5,7 +5,7 @@
 > 来源、署名与免责声明见 [NOTICE.md](NOTICE.md)（随 deb 安装到 `/usr/share/doc/lithedrama/NOTICE.md`）。
 > 仅供学习与个人使用，严禁商业用途。
 
-- 当前**桌面封装版本**：**0.1.00**（本仓库发布）
+- 当前**桌面封装版本**：**0.1.01**（本仓库发布）
 - **服务器版本**：跟随上游 `ShortDramaCat`（当前 0.9.8），两个版本号分开显示
 
 ## 功能
@@ -33,7 +33,7 @@
 从 Releases 下载最新 deb：
 
 ```bash
-sudo dpkg -i lithedrama_0.1.00_amd64.deb
+sudo dpkg -i lithedrama_0.1.01_amd64.deb
 ```
 
 卸载：`sudo dpkg -r lithedrama`（prerm 会自动停服务和托盘）。

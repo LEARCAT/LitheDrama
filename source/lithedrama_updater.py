@@ -38,6 +38,7 @@ import fcntl
 import json
 import os
 import re
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -162,6 +163,8 @@ def server_latest_version():
 
 def download(urls, dest, min_size=1):
     """多源 + 断点续传下载：成功返回 True。不逐字节读 stderr（避免堵管道）。"""
+    if isinstance(dest, str):
+        dest = Path(dest)
     for url in urls:
         try:
             log("下载: %s" % url)
@@ -194,6 +197,8 @@ def download(urls, dest, min_size=1):
 
 def verify_binary(path):
     """ELF 魔数 + 体积 + 自检，返回是否可用。"""
+    if isinstance(path, str):
+        path = Path(path)
     try:
         if path.stat().st_size < 1024 * 1024:
             log("新二进制体积异常: %d" % path.stat().st_size)
@@ -212,6 +217,69 @@ def verify_binary(path):
     except Exception as exc:
         log("校验异常: %s" % exc)
         return False
+
+
+def privileged_replace_binary(src, expected):
+    """把新二进制原子替换到只读系统目录 BIN（deepin immutable 三路径）。
+
+    deepin 25 的 /usr 是只读 overlay，pkexec 拿 root 直接 install/cp 也会报
+    "只读文件系统"。照 LitheTV 的做法按优先级试三条路径，每条执行后都校验
+    BIN 版本真的变成 expected（不依赖"解锁后改动是否保留"的假设）：
+
+      1) deepin-immutable-ctl admin exec：系统 dpkg 适配器的事务入口，
+         提权执行会把 overlay 改动合并进持久层。
+      2) deepin-immutable-writable enable/disable：临时把 /usr 变可写后替换。
+      3) 直接写：普通发行版 /usr 可写时。
+
+    原子替换：先写 BIN.new，再 mv BIN → BIN.old、BIN.new → BIN，
+    成功删 BIN.old，失败回滚，不留 .bak。
+    """
+    dst = str(BIN)
+    base = (
+        "rm -f '{dst}.new' '{dst}.old'; "
+        "cp '{src}' '{dst}.new' || {{ rm -f '{dst}.new'; exit 1; }}; "
+        "chmod 755 '{dst}.new'; "
+        "mv '{dst}' '{dst}.old' || {{ rm -f '{dst}.new'; exit 1; }}; "
+        "if mv '{dst}.new' '{dst}'; then rm -f '{dst}.old'; "
+        "else mv '{dst}.old' '{dst}' || true; rm -f '{dst}.new'; exit 1; fi"
+    ).format(src=str(src), dst=dst)
+
+    admin_script = "command -v deepin-immutable-ctl >/dev/null 2>&1 && " \
+                   "deepin-immutable-ctl admin exec -- sh -c " \
+                   + json.dumps(base) + " || sh -c " + json.dumps(base)
+    writable_script = (
+        "W=deepin-immutable-writable; ENABLED=0; "
+        "if command -v $W >/dev/null 2>&1 && $W status -j 2>/dev/null | grep -q '\"enable\":false'; then "
+        "$W enable -y >/dev/null 2>&1 && ENABLED=1; fi; "
+        "sh -c " + json.dumps(base) + "; RC=$?; "
+        "if [ \"$ENABLED\" = 1 ]; then $W disable -y >/dev/null 2>&1; fi; exit $RC"
+    )
+    attempts = [
+        ("immutable-admin-exec", admin_script),
+        ("immutable-writable", writable_script),
+        ("direct", base),
+    ]
+    for prefix in (["sudo", "-n"], ["pkexec"]):
+        for name, script in attempts:
+            try:
+                r = subprocess.run(prefix + ["sh", "-c", script],
+                                   capture_output=True, text=True, timeout=240)
+            except FileNotFoundError:
+                break  # 该提权程序不存在，换下一种提权方式
+            except subprocess.SubprocessError as exc:
+                log("替换路径 %s/%s 异常: %s" % (prefix[0], name, exc))
+                continue
+            got = server_version()
+            ok = r.returncode == 0 and parse_version(got) == parse_version(expected)
+            log("替换路径 %s/%s: rc=%s, 落地版本=%s, 结果=%s" %
+                (prefix[0], name, r.returncode, got or "(无)",
+                 "成功" if ok else "未落地"))
+            if ok:
+                log("提权原子替换成功: → v%s (%s/%s)" % (expected, prefix[0], name))
+                return True
+            if r.stderr:
+                log("  错误: %s" % (r.stderr or "").strip()[:200])
+    return False
 
 
 def do_server_update():
@@ -247,20 +315,8 @@ def do_server_update():
             return False
         log("===== 停止服务，准备替换二进制 =====")
         ctl.stop_service()
-        # 提权原子替换：install 直接覆盖，无备份（sudo -n 静默 → pkexec 弹框）
-        replaced = False
-        for prefix in (["sudo", "-n"], ["pkexec"]):
-            try:
-                r = subprocess.run(
-                    prefix + ["install", "-m", "755", new_bin, str(BIN)],
-                    capture_output=True, text=True, timeout=90)
-                if r.returncode == 0:
-                    replaced = True
-                    log("提权替换二进制成功（%s，无备份）" % prefix[0])
-                    break
-                log("%s 提权替换失败: %s" % (prefix[0], (r.stderr or "").strip()[:200]))
-            except FileNotFoundError:
-                continue
+        # deepin immutable 的 /usr 只读，需走 immutable 事务/临时可写路径原子替换
+        replaced = privileged_replace_binary(new_bin, latest)
         if not replaced:
             notify("软件更新失败", "无权限替换系统文件，请手动重装 deb（详见 tray.log）")
             log("提权替换失败，重启原服务")
