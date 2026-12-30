@@ -52,8 +52,11 @@ chmod 644 "$DEB/usr/share/applications/lithedrama.desktop" \
           "$DEB/usr/share/doc/lithedrama/SKIN-README.md" \
           "$SHARE/VERSION" "$DEB/usr/share/icons/hicolor/"*/apps/lithedrama.png
 
-# 4) 同步 control 版本号
+# 4) 同步 control 版本号与描述里的版本（桌面版本取 VERSION，服务器版本取上游二进制 status）
+SVER="$("$SRC/lithedrama-bin" status | sed -n 's/.*shortDramaCat \([0-9.]*\).*/\1/p')"
 sed -i "s/^Version:.*/Version: $VERSION/" "$DEB/DEBIAN/control"
+sed -i "s/桌面封装版本 [0-9.]*/桌面封装版本 $VERSION/" "$DEB/DEBIAN/control"
+[ -n "$SVER" ] && sed -i "s/服务器版本 [0-9.]*/服务器版本 $SVER/" "$DEB/DEBIAN/control"
 
 # 5) 输出到开发目录
 DEV_DIR="$(dirname "$HERE")/lithedrama"
